@@ -195,7 +195,6 @@ def call_gemini(prompt):
     model = genai.GenerativeModel("gemini-3.6-flash")
     return model.generate_content(prompt).text
 
-# ===== 1. بودكاست حوار 2 =====
 async def make_dialogue_audio(dialogue_text, filename="tony_dialogue.mp3"):
     lines = []
     for line in dialogue_text.split("\n"):
@@ -208,7 +207,6 @@ async def make_dialogue_audio(dialogue_text, filename="tony_dialogue.mp3"):
             speaker = VOICE_MALE
             txt = re.sub(r"^(B:|حامد:|\[B\])", "", line).strip()
         else:
-            # بالتناوب لو مش مكتوب
             speaker = VOICE_FEMALE if len(lines)%2==0 else VOICE_MALE
             txt = line
         if txt:
@@ -328,24 +326,29 @@ if "text" in st.session_state and st.session_state["text"]:
         st.info(f"📂 فتحت درس محفوظ: {title}")
     st.subheader("2. لخص واعمل فيديو")
     if st.button("💾 لخص كل الملفات", use_container_width=True):
-        with st.spinner("⏳ بيلخص..."):
-            ai = call_gemini(f"لخص بالعربية المصرية المبسطة، كل نقطة في سطر لوحده، اشرح كل حاجة، متختصرش، ممنوع تحط نجوم أو * أو • في التلخيص، اكتب كلام عادي بس، وأهم حاجة: أي كلمة انجليزي اكتبها بالحروف العربية زي ما بتتنطق، واكتب الأرقام بالحروف العربية، يعني 2026 اكتبها ألفين ستة وعشرين، واسم الكتاب InfoTech اكتبه انفو تك، ممنوع تكتب أي كلمة انجليزي بحروف انجليزي أو أرقام انجليزي:\n{text}")
-            if not ai:
-                ai = "\n".join([clean_for_audio(l) for l in text.split("\n") if len(l.strip())>20])
-            ai = clean_for_audio(ai)
-            st.session_state["summary"] = ai
-            save_to_db(title, st.session_state.get("files_names","ملف محفوظ"), text, ai)
-            st.success("✅ اتحفظ في الداتابيز! من غير نجمة - صوت مجاني أحسن")
-            st.write(ai)
+        with st.spinner("⏳ بيلخص إنجليزي + عربي..."):
+            # 1. ملخص إنجليزي - للعرض والكويز والفلاش والمايند ماب
+            ai_en = call_gemini(f"Summarize in simple clear English, each point in a separate line, explain everything in detail, do not shorten, no stars or * or •, write normal text only:\n{text}")
+            if not ai_en:
+                ai_en = text[:4000]
+            st.session_state["summary"] = ai_en
+            # 2. ملخص عربي - للبودكاست والفيديو بس
+            ai_ar = call_gemini(f"ترجم الملخص ده للعربية المصرية المبسطة، كل نقطة في سطر لوحده، اشرح كل حاجة، متختصرش، ممنوع نجوم أو * أو •، أي كلمة انجليزي اكتبها بالحروف العربية، والأرقام بالحروف العربية:\n{ai_en}")
+            if not ai_ar:
+                ai_ar = ai_en
+            ai_ar = clean_for_audio(ai_ar)
+            st.session_state["summary_ar"] = ai_ar
+            save_to_db(title, st.session_state.get("files_names","ملف محفوظ"), text, ai_en)
+            st.success("✅ Summary in English + Podcast in Arabic")
+            st.write(ai_en)
     if "summary" in st.session_state:
         st.write(st.session_state["summary"])
 
-        # ===== Tabs زي NotebookLM =====
-        tab1, tab2, tab3, tab4, tab5 = st.tabs(["🎙️ بودكاست حوار", "🎙️ بودكاست صوت واحد", "🃏 فلاش كاردز", "📝 كويز", "🗺️ Mind Map"])
+        tab1, tab2, tab3, tab4, tab5 = st.tabs(["🎙️ بودكاست حوار - عربي", "🎙️ بودكاست صوت واحد - عربي", "🃏 Flashcards - English", "📝 Quiz - English", "🗺️ Mind Map - English"])
 
         with tab1:
-            st.write("**بودكاست NotebookLM - 2 بيحاوروا بعض: سارة + حامد**")
-            if st.button("🎙️ اعمل بودكاست حوار - 2 أصوات", use_container_width=True):
+            st.write("**بودكاست NotebookLM - 2 بيحاوروا بعض: سارة + حامد - بالعربي**")
+            if st.button("🎙️ اعمل بودكاست حوار - 2 أصوات - عربي", use_container_width=True):
                 with st.spinner("⏳ بنعمل حوار سارة وحامد..."):
                     dialogue = call_gemini(f"""اعمل حوار بودكاست بين سارة وحامد عن الدرس ده بالعربية المصرية المبسطة.
                     القواعد:
@@ -358,7 +361,7 @@ if "text" in st.session_state and st.session_state["text"]:
                     - مثال:
                     A: أهلا بيك يا حامد، النهاردة هنشرح ايه؟
                     B: النهاردة هنشرح الكمبيوتر ومكوناته
-                    الدرس: {st.session_state['summary'][:6000]}""")
+                    الدرس: {st.session_state.get('summary_ar', st.session_state['summary'])[:6000]}""")
                     st.session_state["dialogue"] = dialogue
                     st.write(dialogue)
                     loop = asyncio.new_event_loop()
@@ -370,70 +373,68 @@ if "text" in st.session_state and st.session_state["text"]:
                 st.write(st.session_state["dialogue"])
 
         with tab2:
-            if st.button("🎙️ بودكاست - صوت واحد", use_container_width=True):
+            if st.button("🎙️ بودكاست - صوت واحد - عربي", use_container_width=True):
                 with st.spinner("⏳ بيجهز الصوت..."):
-                    script = clean_for_audio(f"أهلا بيك في بودكاست توني. النهاردة هنشرح {title}. {st.session_state['summary']}")
+                    script = clean_for_audio(f"أهلا بيك في بودكاست توني. النهاردة هنشرح {title}. {st.session_state.get('summary_ar', st.session_state['summary'])}")
                     audio_file = play_edge_no_limit(script)
                     st.audio(audio_file, format="audio/mp3")
 
         with tab3:
-            st.write("**فلاش كاردز للمراجعة السريعة**")
-            if st.button("🃏 اعمل فلاش كاردز", use_container_width=True):
-                with st.spinner("⏳ بنعمل كروت..."):
-                    cards_text = call_gemini(f"""اعمل 10 فلاش كاردز من الدرس ده.
-                    كل كارت في سطرين:
-                    س: السؤال؟
-                    ج: الإجابة المختصرة
-                    بالعربي المبسط، من غير نجوم، أي كلمة انجليزي بالحروف العربية.
-                    الدرس: {st.session_state['summary'][:6000]}""")
+            st.write("**Flashcards for quick review - English**")
+            if st.button("🃏 Make Flashcards - English", use_container_width=True):
+                with st.spinner("⏳ Making cards..."):
+                    cards_text = call_gemini(f"""Make 10 flashcards from this lesson in English.
+                    Format for each card:
+                    Q: Question?
+                    A: Short answer
+                    Simple English, no stars, no •.
+                    Lesson: {st.session_state['summary'][:6000]}""")
                     st.session_state["cards"] = cards_text
             if "cards" in st.session_state:
-                # تحويل النص لكروت
-                parts = st.session_state["cards"].split("س:")
+                parts = st.session_state["cards"].split("Q:")
                 for idx, p in enumerate(parts):
-                    if "ج:" in p:
-                        q, a = p.split("ج:", 1)
-                        with st.expander(f"🃏 كارت {idx} - {q.strip()[:60]}"):
-                            st.write(f"**س:** {q.strip()}")
-                            st.success(f"**ج:** {a.strip()}")
+                    if "A:" in p:
+                        q, a = p.split("A:", 1)
+                        with st.expander(f"🃏 Card {idx} - {q.strip()[:60]}"):
+                            st.write(f"**Q:** {q.strip()}")
+                            st.success(f"**A:** {a.strip()}")
 
         with tab4:
-            st.write("**كويز 10 أسئلة - زي الامتحان**")
-            if st.button("📝 اعمل كويز", use_container_width=True):
-                with st.spinner("⏳ بنعمل كويز..."):
-                    quiz_text = call_gemini(f"""اعمل كويز 10 أسئلة اختيار من متعدد من الدرس ده.
-                    صيغة كل سؤال:
-                    س1: السؤال؟
-                    أ) اختيار 1
-                    ب) اختيار 2
-                    ج) اختيار 3
-                    د) اختيار 4
-                    الإجابة: أ
-                    بالعربي المبسط، من غير نجوم، أي كلمة انجليزي بالحروف العربية.
-                    الدرس: {st.session_state['summary'][:6000]}""")
+            st.write("**Quiz 10 Questions - English**")
+            if st.button("📝 Make Quiz - English", use_container_width=True):
+                with st.spinner("⏳ Making quiz..."):
+                    quiz_text = call_gemini(f"""Make a quiz of 10 multiple choice questions from this lesson in English.
+                    Format for each question:
+                    Q1: Question?
+                    A) Option 1
+                    B) Option 2
+                    C) Option 3
+                    D) Option 4
+                    Answer: A
+                    Simple English, no stars.
+                    Lesson: {st.session_state['summary'][:6000]}""")
                     st.session_state["quiz"] = quiz_text
             if "quiz" in st.session_state:
                 st.write(st.session_state["quiz"])
-                st.info("اقرأ السؤال، اختار إجابتك، وبعدين قارنها بالإجابة اللي تحت كل سؤال")
+                st.info("Read the question, choose your answer, then compare with the answer below each question")
 
         with tab5:
-            st.write("**Mind Map - خريطة الدرس**")
-            if st.button("🗺️ اعمل Mind Map", use_container_width=True):
-                with st.spinner("⏳ بنرسم الخريطة..."):
-                    mind = call_gemini(f"""اعمل Mind Map للدرس ده على شكل شجرة.
-                    الصيغة:
-                    الدرس الرئيسي
-                    - فرع 1
-                      - نقطة 1
-                      - نقطة 2
-                    - فرع 2
-                      - نقطة 1
-                    بالعربي المبسط، من غير نجوم أو *، أي كلمة انجليزي بالحروف العربية.
-                    الدرس: {st.session_state['summary'][:6000]}""")
+            st.write("**Mind Map - English**")
+            if st.button("🗺️ Make Mind Map - English", use_container_width=True):
+                with st.spinner("⏳ Drawing map..."):
+                    mind = call_gemini(f"""Make a Mind Map for this lesson in English as a tree.
+                    Format:
+                    Main Topic
+                    - Branch 1
+                      - Point 1
+                      - Point 2
+                    - Branch 2
+                      - Point 1
+                    Simple English, no stars or *.
+                    Lesson: {st.session_state['summary'][:6000]}""")
                     st.session_state["mind"] = mind
             if "mind" in st.session_state:
                 st.code(st.session_state["mind"], language="text")
-                # عرض شجرة بشكل حلو
                 for line in st.session_state["mind"].split("\n"):
                     if line.strip().startswith("-"):
                         level = line.count("  ")
@@ -441,14 +442,14 @@ if "text" in st.session_state and st.session_state["text"]:
                     elif line.strip():
                         st.subheader(f"📌 {line.strip()}")
 
-        q = st.text_input("اسأل أي سؤال في كل الملفات...")
+        q = st.text_input("اسأل أي سؤال في كل الملفات... Ask any question")
         if st.button("🔍 اسأل AI"):
             if q:
-                ans = call_gemini(f"جاوب بالعربي المبسط. السؤال: {q}\nالنص: {text}")
+                ans = call_gemini(f"Answer in English, simple and clear. Question: {q}\nText: {text}")
                 st.write(ans)
-        if st.button("🎬 اعمل فيديو أفقي كامل - متزامن - مجاني - صوت أحسن", use_container_width=True):
+        if st.button("🎬 اعمل فيديو أفقي كامل - متزامن - مجاني - صوت أحسن - عربي", use_container_width=True):
             with st.spinner("⏳ بيعمل الفيديو متزامن... سيبه شغال"):
-                video_file = make_video_no_limit(st.session_state["summary"], title, None)
+                video_file = make_video_no_limit(st.session_state.get('summary_ar', st.session_state['summary']), title, None)
                 st.video(video_file)
                 with open(video_file,"rb") as f:
                     st.download_button("⬇️ حمل الفيديو", f, file_name="tony_video.mp4")
