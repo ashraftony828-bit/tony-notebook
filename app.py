@@ -126,6 +126,7 @@ init_db()
 
 st.set_page_config(page_title="Tony NotebookLM - مجاني", page_icon="📓", layout="centered")
 st.markdown("<h1 style='text-align:center'>📓 Tony NotebookLM - مجاني</h1>", unsafe_allow_html=True)
+st.info("📍 هتعرف هو واقف فين في كل خطوة - شريط التقدم هيقولك كام %")
 
 st.sidebar.header("💾 الدروس المحفوظة")
 notebooks = get_all_notebooks()
@@ -168,6 +169,8 @@ if uploaded_files:
     for f in uploaded_files:
         st.write(f"📄 {f.name}")
     if st.button("📖 اقرأ كل الملفات", use_container_width=True):
+        p = st.progress(0, text="📍 واقف فين؟ بنبدأ القراءة... 0%")
+        p.progress(30, text="📍 واقف فين؟ بيقرأ الملفات... 30%")
         with st.spinner("⏳ بيقرأ كل الملفات..."):
             all_texts = []
             all_titles = []
@@ -186,7 +189,8 @@ if uploaded_files:
             st.session_state["text"] = full_text
             st.session_state["title"] = full_title
             st.session_state["files_names"] = ", ".join([f.name for f in uploaded_files])
-            st.success(f"🎉 إجمالي {len(full_text)} حرف")
+            p.progress(100, text="✅ خلص القراءة! 100%")
+            st.success(f"🎉 إجمالي {len(full_text)} حرف - 📍 واقف فين؟ خلص القراءة")
             st.text_area("نص كل الملفات", full_text, height=200)
 
 def call_gemini(prompt):
@@ -251,14 +255,19 @@ def play_edge_no_limit(t):
     loop.close()
     return f
 
-def make_video_no_limit(summary, title, audio_file):
-    lines = [clean_for_audio(l).strip() for l in summary.split("\n") if len(clean_for_audio(l).strip())>10]
-    if not lines: lines = ["ذاكر كويس يا بطل"]
-    st.write(f"📊 هنعمل {len(lines)} شريحة - متزامنة - من غير نجمة - صوت مجاني أحسن")
+def make_video_no_limit(summary_ar_for_audio, title, audio_file):
+    # الصوت عربي، والشرايح إنجليزي عشان الخط على Cloud - من غير مربعات
+    summary_en = st.session_state.get("summary", summary_ar_for_audio)
+    lines_en = [l.strip() for l in summary_en.split("\n") if len(l.strip())>10]
+    if not lines_en: lines_en = ["Study hard"]
+    lines_ar = [clean_for_audio(l).strip() for l in summary_ar_for_audio.split("\n") if len(clean_for_audio(l).strip())>10]
+    if len(lines_ar) < len(lines_en):
+        lines_ar = lines_ar + ["نكمل الشرح"] * (len(lines_en)-len(lines_ar))
+    st.info(f"📍 واقف فين؟ هنعمل {len(lines_en)} شريحة - شرايح إنجليزي + صوت عربي - من غير مربعات")
     try:
-        font_title = ImageFont.truetype("arial.ttf", 50)
-        font_body = ImageFont.truetype("arial.ttf", 32)
-        font_small = ImageFont.truetype("arial.ttf", 24)
+        font_title = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 42)
+        font_body = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 28)
+        font_small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 22)
     except:
         font_title = ImageFont.load_default()
         font_body = font_title
@@ -271,36 +280,37 @@ def make_video_no_limit(summary, title, audio_file):
     img = Image.new("RGB",(W,H),(30,27,75))
     draw = ImageDraw.Draw(img)
     draw.rectangle([0,0,W,8], fill=(245,158,11))
-    draw.text((640,360), ar(fix_english(title[:40])), fill="white", anchor="mm", font=font_title)
-    draw.text((640,430), ar("شرح الدرس"), fill=(251,191,36), anchor="mm", font=font_body)
+    draw.text((640,360), title[:40], fill="white", anchor="mm", font=font_title)
+    draw.text((640,430), "Lesson Explanation", fill=(251,191,36), anchor="mm", font=font_body)
     img.save("slide_intro.png")
+    st.write("📍 واقف فين؟ بيعمل المقدمة...")
     loop.run_until_complete(make_audio_for_line(f"أهلا بيك يا بطل. النهاردة هنشرح {title} بالتفصيل.", "intro.mp3"))
     intro_audio = AudioFileClip("intro.mp3")
     clips.append(ImageClip("slide_intro.png").with_duration(intro_audio.duration))
     audio_clips.append(intro_audio)
-    for i, line in enumerate(lines):
-        st.write(f"🎙️ شريحة {i+1}/{len(lines)} - {line[:30]}...")
-        loop.run_until_complete(make_audio_for_line(line, f"line_{i}.mp3"))
+    for i, line_en in enumerate(lines_en):
+        line_ar = lines_ar[i] if i < len(lines_ar) else line_en
+        pct = int((i+1)/len(lines_en)*100)
+        st.write(f"📍 واقف فين؟ شريحة {i+1}/{len(lines_en)} - {pct}%")
+        loop.run_until_complete(make_audio_for_line(line_ar, f"line_{i}.mp3"))
         line_audio = AudioFileClip(f"line_{i}.mp3")
         audio_clips.append(line_audio)
         img = Image.new("RGB",(W,H),(30,27,75))
         draw = ImageDraw.Draw(img)
         draw.rectangle([0,0,W,8], fill=(245,158,11))
-        draw.text((640,70), ar("Tony Notebook"), fill=(251,191,36), anchor="mm", font=font_small)
-        draw.text((640,115), ar("شرح الدرس"), fill=(165,180,252), anchor="mm", font=font_small)
-        draw.text((640,155), ar(fix_english(title[:60])), fill=(200,200,200), anchor="mm", font=font_small)
-        draw.text((250,360), ar(fix_english(title[:25])), fill="white", anchor="mm", font=font_title)
-        draw.text((250,410), ar("شرح الدرس"), fill=(251,191,36), anchor="mm", font=font_body)
-        draw.line([(500,150),(500,600)], fill=(100,100,150), width=3)
-        wrapped = textwrap.wrap(line, width=32)
+        draw.text((640,70), "Tony Notebook", fill=(251,191,36), anchor="mm", font=font_small)
+        draw.text((640,115), "Lesson Explanation", fill=(165,180,252), anchor="mm", font=font_small)
+        wrapped = textwrap.wrap(line_en, width=55)
         y=280
-        for w in wrapped:
-            draw.text((880,y), ar(w), fill="white", anchor="mm", font=font_body)
-            y+=55
-        draw.rectangle([100,670,100+1080*(i+1)/len(lines),682], fill=(245,158,11))
+        for w in wrapped[:6]:
+            draw.text((640,y), w, fill="white", anchor="mm", font=font_body)
+            y+=50
+        draw.text((640,650), f"Slide {i+1}/{len(lines_en)}", fill=(200,200,200), anchor="mm", font=font_small)
+        draw.rectangle([100,680,100+1080*(i+1)/len(lines_en),692], fill=(245,158,11))
         img.save(f"slide_{i}.png")
         clips.append(ImageClip(f"slide_{i}.png").with_duration(line_audio.duration))
     loop.close()
+    st.write("📍 واقف فين؟ بيعمل الخاتمة وبيجمع الفيديو...")
     loop2 = asyncio.new_event_loop()
     asyncio.set_event_loop(loop2)
     loop2.run_until_complete(make_audio_for_line("وبكده خلصنا. ذاكر كويس يا بطل.", "outro.mp3"))
@@ -314,9 +324,10 @@ def make_video_no_limit(summary, title, audio_file):
     for f in ["intro.mp3","outro.mp3","slide_intro.png"]:
         try: os.remove(f)
         except: pass
-    for i in range(len(lines)):
+    for i in range(len(lines_en)):
         try: os.remove(f"slide_{i}.png"); os.remove(f"line_{i}.mp3")
         except: pass
+    st.success("📍 واقف فين؟ خلص الفيديو 100%!")
     return "tony_video.mp4"
 
 if "text" in st.session_state and st.session_state["text"]:
@@ -326,21 +337,28 @@ if "text" in st.session_state and st.session_state["text"]:
         st.info(f"📂 فتحت درس محفوظ: {title}")
     st.subheader("2. لخص واعمل فيديو")
     if st.button("💾 لخص كل الملفات", use_container_width=True):
-        with st.spinner("⏳ بيلخص إنجليزي + عربي..."):
-            # 1. ملخص إنجليزي - للعرض والكويز والفلاش والمايند ماب
-            ai_en = call_gemini(f"Summarize in simple clear English, each point in a separate line, explain everything in detail, do not shorten, no stars or * or •, write normal text only:\n{text}")
-            if not ai_en:
-                ai_en = text[:4000]
-            st.session_state["summary"] = ai_en
-            # 2. ملخص عربي - للبودكاست والفيديو بس
-            ai_ar = call_gemini(f"ترجم الملخص ده للعربية المصرية المبسطة، كل نقطة في سطر لوحده، اشرح كل حاجة، متختصرش، ممنوع نجوم أو * أو •، أي كلمة انجليزي اكتبها بالحروف العربية، والأرقام بالحروف العربية:\n{ai_en}")
-            if not ai_ar:
-                ai_ar = ai_en
-            ai_ar = clean_for_audio(ai_ar)
-            st.session_state["summary_ar"] = ai_ar
-            save_to_db(title, st.session_state.get("files_names","ملف محفوظ"), text, ai_en)
-            st.success("✅ Summary in English + Podcast in Arabic")
-            st.write(ai_en)
+        progress = st.progress(0, text="📍 واقف فين؟ بنبدأ... 0%")
+        status_box = st.empty()
+        status_box.info("📍 واقف فين؟ بنبدأ...")
+        progress.progress(10, text="📍 واقف فين؟ بيقرأ الملف... 10%")
+        status_box.info("📍 واقف فين؟ بيقرأ ملفك...")
+        ai_en = call_gemini(f"Summarize in simple clear English, each point in a separate line, explain everything in detail, do not shorten, no stars or * or •, write normal text only:\n{text}")
+        progress.progress(50, text="📍 واقف فين؟ بيلخص إنجليزي... 50%")
+        status_box.info("📍 واقف فين؟ خلص قراءة، دلوقتي بيلخص إنجليزي...")
+        if not ai_en:
+            ai_en = text[:4000]
+        st.session_state["summary"] = ai_en
+        progress.progress(75, text="📍 واقف فين؟ بيترجم عربي للبودكاست... 75%")
+        status_box.info("📍 واقف فين؟ خلص الإنجليزي، دلوقتي بيترجم عربي للبودكاست...")
+        ai_ar = call_gemini(f"ترجم الملخص ده للعربية المصرية المبسطة، كل نقطة في سطر لوحده، اشرح كل حاجة، متختصرش، ممنوع نجوم أو * أو •، أي كلمة انجليزي اكتبها بالحروف العربية، والأرقام بالحروف العربية:\n{ai_en}")
+        if not ai_ar:
+            ai_ar = ai_en
+        ai_ar = clean_for_audio(ai_ar)
+        st.session_state["summary_ar"] = ai_ar
+        progress.progress(100, text="✅ خلص! 100%")
+        status_box.success("📍 واقف فين؟ خلص خالص! الملخص جاهز تحت")
+        save_to_db(title, st.session_state.get("files_names","ملف محفوظ"), text, ai_en)
+        st.write(ai_en)
     if "summary" in st.session_state:
         st.write(st.session_state["summary"])
 
@@ -349,8 +367,10 @@ if "text" in st.session_state and st.session_state["text"]:
         with tab1:
             st.write("**بودكاست NotebookLM - 2 بيحاوروا بعض: سارة + حامد - بالعربي**")
             if st.button("🎙️ اعمل بودكاست حوار - 2 أصوات - عربي", use_container_width=True):
-                with st.spinner("⏳ بنعمل حوار سارة وحامد..."):
-                    dialogue = call_gemini(f"""اعمل حوار بودكاست بين سارة وحامد عن الدرس ده بالعربية المصرية المبسطة.
+                progress2 = st.progress(0, text="📍 واقف فين؟ بنبدأ الحوار... 0%")
+                progress2.progress(30, text="📍 واقف فين؟ سارة وحامد بيكتبوا الحوار... 30%")
+                st.info("📍 واقف فين؟ بيكتب الحوار...")
+                dialogue = call_gemini(f"""اعمل حوار بودكاست بين سارة وحامد عن الدرس ده بالعربية المصرية المبسطة.
                     القواعد:
                     - كل سطر يبدأ بـ A: لو سارة اللي بتتكلم، و B: لو حامد اللي بيتكلم
                     - سارة تسأل، وحامد يشرح، وبعدين يبدلوا
@@ -362,34 +382,45 @@ if "text" in st.session_state and st.session_state["text"]:
                     A: أهلا بيك يا حامد، النهاردة هنشرح ايه؟
                     B: النهاردة هنشرح الكمبيوتر ومكوناته
                     الدرس: {st.session_state.get('summary_ar', st.session_state['summary'])[:6000]}""")
-                    st.session_state["dialogue"] = dialogue
-                    st.write(dialogue)
-                    loop = asyncio.new_event_loop()
-                    asyncio.set_event_loop(loop)
-                    f = loop.run_until_complete(make_dialogue_audio(dialogue))
-                    loop.close()
-                    st.audio(f, format="audio/mp3")
+                progress2.progress(60, text="📍 واقف فين؟ سارة بتسجل صوتها... 60%")
+                st.info("📍 واقف فين؟ خلص كتابة، سارة بتسجل...")
+                st.session_state["dialogue"] = dialogue
+                st.write(dialogue)
+                progress2.progress(80, text="📍 واقف فين؟ حامد بيسجل صوته... 80%")
+                st.info("📍 واقف فين؟ سارة خلصت، حامد بيسجل...")
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                f = loop.run_until_complete(make_dialogue_audio(dialogue))
+                loop.close()
+                progress2.progress(100, text="✅ البودكاست جاهز! 100%")
+                st.success("📍 واقف فين؟ خلص! اسمع تحت")
+                st.audio(f, format="audio/mp3")
             if "dialogue" in st.session_state:
                 st.write(st.session_state["dialogue"])
 
         with tab2:
             if st.button("🎙️ بودكاست - صوت واحد - عربي", use_container_width=True):
-                with st.spinner("⏳ بيجهز الصوت..."):
-                    script = clean_for_audio(f"أهلا بيك في بودكاست توني. النهاردة هنشرح {title}. {st.session_state.get('summary_ar', st.session_state['summary'])}")
-                    audio_file = play_edge_no_limit(script)
-                    st.audio(audio_file, format="audio/mp3")
+                st.info("📍 واقف فين؟ بيجهز الصوت...")
+                script = clean_for_audio(f"أهلا بيك في بودكاست توني. النهاردة هنشرح {title}. {st.session_state.get('summary_ar', st.session_state['summary'])}")
+                st.info("📍 واقف فين؟ بيحول النص لصوت...")
+                audio_file = play_edge_no_limit(script)
+                st.success("📍 واقف فين؟ خلص! اسمع تحت")
+                st.audio(audio_file, format="audio/mp3")
 
         with tab3:
             st.write("**Flashcards for quick review - English**")
             if st.button("🃏 Make Flashcards - English", use_container_width=True):
-                with st.spinner("⏳ Making cards..."):
-                    cards_text = call_gemini(f"""Make 10 flashcards from this lesson in English.
+                p3 = st.progress(0, text="📍 واقف فين؟ بنبدأ الكروت... 0%")
+                p3.progress(50, text="📍 واقف فين؟ بيكتب الأسئلة... 50%")
+                cards_text = call_gemini(f"""Make 10 flashcards from this lesson in English.
                     Format for each card:
                     Q: Question?
                     A: Short answer
                     Simple English, no stars, no •.
                     Lesson: {st.session_state['summary'][:6000]}""")
-                    st.session_state["cards"] = cards_text
+                p3.progress(100, text="✅ الكروت جاهزة! 100%")
+                st.success("📍 واقف فين؟ خلص! الكروت تحت")
+                st.session_state["cards"] = cards_text
             if "cards" in st.session_state:
                 parts = st.session_state["cards"].split("Q:")
                 for idx, p in enumerate(parts):
@@ -402,8 +433,9 @@ if "text" in st.session_state and st.session_state["text"]:
         with tab4:
             st.write("**Quiz 10 Questions - English**")
             if st.button("📝 Make Quiz - English", use_container_width=True):
-                with st.spinner("⏳ Making quiz..."):
-                    quiz_text = call_gemini(f"""Make a quiz of 10 multiple choice questions from this lesson in English.
+                p4 = st.progress(0, text="📍 واقف فين؟ بنبدأ الكويز... 0%")
+                p4.progress(50, text="📍 واقف فين؟ بيكتب الأسئلة... 50%")
+                quiz_text = call_gemini(f"""Make a quiz of 10 multiple choice questions from this lesson in English.
                     Format for each question:
                     Q1: Question?
                     A) Option 1
@@ -413,7 +445,9 @@ if "text" in st.session_state and st.session_state["text"]:
                     Answer: A
                     Simple English, no stars.
                     Lesson: {st.session_state['summary'][:6000]}""")
-                    st.session_state["quiz"] = quiz_text
+                p4.progress(100, text="✅ الكويز جاهز! 100%")
+                st.success("📍 واقف فين؟ خلص! الكويز تحت")
+                st.session_state["quiz"] = quiz_text
             if "quiz" in st.session_state:
                 st.write(st.session_state["quiz"])
                 st.info("Read the question, choose your answer, then compare with the answer below each question")
@@ -421,8 +455,9 @@ if "text" in st.session_state and st.session_state["text"]:
         with tab5:
             st.write("**Mind Map - English**")
             if st.button("🗺️ Make Mind Map - English", use_container_width=True):
-                with st.spinner("⏳ Drawing map..."):
-                    mind = call_gemini(f"""Make a Mind Map for this lesson in English as a tree.
+                p5 = st.progress(0, text="📍 واقف فين؟ بنبدأ الخريطة... 0%")
+                p5.progress(50, text="📍 واقف فين؟ بيرسم الفروع... 50%")
+                mind = call_gemini(f"""Make a Mind Map for this lesson in English as a tree.
                     Format:
                     Main Topic
                     - Branch 1
@@ -432,7 +467,9 @@ if "text" in st.session_state and st.session_state["text"]:
                       - Point 1
                     Simple English, no stars or *.
                     Lesson: {st.session_state['summary'][:6000]}""")
-                    st.session_state["mind"] = mind
+                p5.progress(100, text="✅ الخريطة جاهزة! 100%")
+                st.success("📍 واقف فين؟ خلص! الخريطة تحت")
+                st.session_state["mind"] = mind
             if "mind" in st.session_state:
                 st.code(st.session_state["mind"], language="text")
                 for line in st.session_state["mind"].split("\n"):
@@ -445,11 +482,14 @@ if "text" in st.session_state and st.session_state["text"]:
         q = st.text_input("اسأل أي سؤال في كل الملفات... Ask any question")
         if st.button("🔍 اسأل AI"):
             if q:
+                st.info("📍 واقف فين؟ بيدور في الملفات...")
                 ans = call_gemini(f"Answer in English, simple and clear. Question: {q}\nText: {text}")
+                st.success("📍 واقف فين؟ لقى الإجابة!")
                 st.write(ans)
         if st.button("🎬 اعمل فيديو أفقي كامل - متزامن - مجاني - صوت أحسن - عربي", use_container_width=True):
-            with st.spinner("⏳ بيعمل الفيديو متزامن... سيبه شغال"):
-                video_file = make_video_no_limit(st.session_state.get('summary_ar', st.session_state['summary']), title, None)
-                st.video(video_file)
-                with open(video_file,"rb") as f:
-                    st.download_button("⬇️ حمل الفيديو", f, file_name="tony_video.mp4")
+            st.info("📍 واقف فين؟ بنبدأ الفيديو... سيبه شغال ومتقفلش الصفحة")
+            st.warning("⏳ الفيديو بياخد 2-3 دقايق، هتلاقي تحت كل شريحة مكتوب رقمها، زي: شريحة 1/10، شريحة 2/10... كده هتعرف هو واقف في انهي شريحة")
+            video_file = make_video_no_limit(st.session_state.get('summary_ar', st.session_state['summary']), title, None)
+            st.video(video_file)
+            with open(video_file,"rb") as f:
+                st.download_button("⬇️ حمل الفيديو", f, file_name="tony_video.mp4")
