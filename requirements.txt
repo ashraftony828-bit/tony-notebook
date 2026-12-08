@@ -1,8 +1,7 @@
 streamlit
-PyMuPDF
+pymupdf
 edge-tts
-google-generativeai
-Pillow
 moviepy
-arabic-reshaper
-python-bidi
+Pillow
+openai
+numpy
