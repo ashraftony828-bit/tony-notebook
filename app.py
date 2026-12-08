@@ -1,4 +1,4 @@
-# app.py - Tony NotebookLM - ALL ENGLISH - No Limit - OpenRouter - Big Font - Quiz Each Choice On New Line
+# app.py - Tony NotebookLM - ALL ENGLISH - No Limit - OpenRouter FREE Only - No 402
 # pip install streamlit pymupdf edge-tts moviepy Pillow openai
 # شغله: python -m streamlit run app.py
 
@@ -11,6 +11,7 @@ import streamlit as st
 import pymupdf
 import asyncio
 import edge_tts
+import time
 from openai import OpenAI
 from PIL import Image, ImageDraw, ImageFont
 from moviepy import ImageClip, AudioFileClip, concatenate_videoclips, concatenate_audioclips
@@ -77,17 +78,19 @@ if notebooks:
 else:
     st.sidebar.write("No saved lessons yet")
 
-# ===== OpenRouter - Not Gemini =====
+# ===== OpenRouter - FREE Only - No 402 =====
 openrouter_key = st.text_input("🔑 OpenRouter API Key", type="password", placeholder="sk-or-v1-... from openrouter.ai/keys")
 if not openrouter_key:
     st.warning("Put your OpenRouter API Key first"); st.stop()
 client = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=openrouter_key)
+# كلهم :free - مفيش موديل بفلوس خالص - عشان ميطلعش 402
 FREE_MODELS = [
     "deepseek/deepseek-chat-v3.1:free",
     "google/gemma-3-27b-it:free",
     "mistralai/mistral-small-3.1-24b-instruct:free",
     "openai/gpt-oss-120b:free",
-    "meta-llama/llama-3.3-70b-instruct",
+    "qwen/qwen3-235b-a22b:free",
+    "meta-llama/llama-3.3-70b-instruct:free",
 ]
 
 # ===== Voice - English Only - 4 Voices =====
@@ -147,7 +150,7 @@ if uploaded_files:
             st.success(f"🎉 Total {len(full_text)} characters - Done Reading - No Limit")
             st.text_area("All Files Text", full_text, height=200)
 
-# ===== AI - All No Limit =====
+# ===== AI - All No Limit - Fixed 402 =====
 def split_for_ai(text, max_len=3000):
     parts, current = [], ""
     for sentence in re.split(r'(?<=[.!?\n])\s+', text):
@@ -164,8 +167,14 @@ def call_gemini(prompt):
             chat = client.chat.completions.create(model=model, messages=[{"role": "user", "content": prompt}], temperature=0.3)
             return chat.choices[0].message.content
         except Exception as e:
-            last_error = str(e); continue
-    st.error(f"All models failed: {last_error}"); return None
+            last_error = str(e)
+            if "402" in str(e):
+                st.warning(f"Model {model} - No credit, trying next free model...")
+                time.sleep(5)
+            continue
+    st.error(f"All models failed: {last_error}")
+    st.info("💡 الحل: استنى دقيقة واحدة وجرب تاني - Free models ليها ليميت 50 طلب في اليوم. أو اعمل مفتاح جديد من openrouter.ai/keys")
+    return None
 
 def call_ai_no_limit(text, task_prompt):
     chunks = split_for_ai(text)
@@ -180,6 +189,7 @@ def call_ai_no_limit(text, task_prompt):
         r = re.sub(r'Part \d+.*\n', '', r or "")
         results.append(r)
         progress.progress((i+1)/len(chunks), text=f"Done part {i+1}/{len(chunks)} - Continuing, no shortening")
+        time.sleep(2)
     progress.empty()
     return "\n\n".join(results)
 
@@ -408,7 +418,6 @@ if "text" in st.session_state and st.session_state["text"]:
                 p4.progress(100, text="✅ Quiz Ready! 100%")
                 st.session_state["quiz"] = quiz_text
             if "quiz" in st.session_state:
-                # عرض كل اختيار في سطر لوحده
                 for block in st.session_state["quiz"].split("\n\n"):
                     block = block.strip()
                     if not block: continue
